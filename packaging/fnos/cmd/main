@@ -1,0 +1,36 @@
+#!/bin/bash
+# fnOS 生命周期入口：start/stop 委托给应用内脚本；status 明确返回 0/3
+set -u
+
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+APP_ROOT="${TRIM_APPDEST:-}"
+
+if [ -z "$APP_ROOT" ]; then
+  echo "TRIM_APPDEST is empty" >> "$LOG"
+  exit 1
+fi
+
+case "${1:-}" in
+  start)
+    SCRIPT="$APP_ROOT/scripts/start.sh"
+    [ -f "$SCRIPT" ] || { echo "Lifecycle script missing: $SCRIPT" >> "$LOG"; exit 1; }
+    exec /bin/sh "$SCRIPT"
+    ;;
+  stop)
+    SCRIPT="$APP_ROOT/scripts/stop.sh"
+    [ -f "$SCRIPT" ] || { echo "Lifecycle script missing: $SCRIPT" >> "$LOG"; exit 1; }
+    exec /bin/sh "$SCRIPT"
+    ;;
+  status)
+    SCRIPT="$APP_ROOT/scripts/status.sh"
+    [ -f "$SCRIPT" ] || exit 3
+    /bin/sh "$SCRIPT"
+    if [ "$?" -eq 0 ]; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  *)
+    exit 1
+    ;;
+esac

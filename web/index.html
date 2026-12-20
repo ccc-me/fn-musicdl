@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa">
+<meta name="format-detection" content="telephone=no">
+<title>音乐下载器</title>
+<script>
+  // 统一网关入口是 /app/music-downloader（无尾斜杠）时，补一个 base，
+  // 保证 style.css / app.js / api/* 都解析到应用前缀下。
+  (function () {
+    var p = location.pathname;
+    if (p.charAt(p.length - 1) !== '/' && !/\.[^/]+$/.test(p)) {
+      var base = document.createElement('base');
+      base.href = location.origin + p + '/';
+      document.head.appendChild(base);
+    }
+  }());
+</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=0.1.14">
+</head>
+<body>
+<div class="app">
+  <div id="conn_banner" class="conn-banner" role="status" hidden>服务连接中断，正在自动重连…</div>
+  <div id="version_banner" class="conn-banner version-banner" role="alert" hidden>页面版本较旧，点击刷新</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>音乐下载器</h1>
+      <p class="sub">搜索歌曲 · 加入下载队列</p>
+    </div>
+    <button id="btn_settings" class="btn ghost settings-toggle" type="button"
+            aria-expanded="false" aria-controls="settings_panel">
+      <span aria-hidden="true">⚙</span> 设置
+    </button>
+  </header>
+
+  <section id="settings_panel" class="card settings-card" hidden aria-label="设置">
+    <div class="settings-grid">
+      <div class="field">
+        <label for="download_dir">下载目录</label>
+        <div class="path-row">
+          <input id="download_dir" type="text" placeholder="/downloads"
+                 autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button id="btn_pick_dir" class="btn" type="button">选择</button>
+        </div>
+      </div>
+      <label class="field field-short">
+        <span>同时下载数</span>
+        <input id="max_concurrent" type="number" min="1" max="8" step="1"
+               inputmode="numeric" placeholder="3">
+      </label>
+      <div class="field field-wide">
+        <span>音乐源</span>
+        <div id="sources" class="chips"></div>
+      </div>
+      <div class="settings-actions">
+        <button id="btn_save_cfg" class="btn primary" type="button">保存设置</button>
+        <span id="cfg_hint" class="hint inline" role="status" aria-live="polite"></span>
+      </div>
+      <p id="stats_hint" class="hint stats-hint" hidden></p>
+    </div>
+  </section>
+
+  <section class="card search-card" aria-labelledby="search_title">
+    <h2 id="search_title" class="sr-only">搜索歌曲</h2>
+    <form id="search_form" class="search-form" role="search">
+      <input id="search_input" type="search"
+             placeholder="歌曲名 / 歌手，或「歌手 - 歌名」"
+             autocomplete="off" autocapitalize="off" spellcheck="false"
+             enterkeyhint="search" aria-label="歌曲名或歌手">
+      <button id="btn_search" class="btn primary" type="submit">搜索</button>
+    </form>
+    <p id="search_hint" class="hint" role="status" aria-live="polite">输入歌曲后点击「搜索」。</p>
+  </section>
+
+  <section class="card results-card" aria-labelledby="results_title">
+    <div class="section-head">
+      <h2 id="results_title">搜索结果</h2>
+      <span id="result_count" class="count" aria-live="polite"></span>
+    </div>
+    <label class="field filter-field">
+      <span class="sr-only">过滤搜索结果</span>
+      <input id="filter_input" type="search" placeholder="过滤歌名 / 歌手"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <ul id="result_list" class="result-list"></ul>
+    <p id="result_empty" class="empty" hidden>暂无结果</p>
+  </section>
+
+  <section class="card queue-card" aria-labelledby="queue_title">
+    <div class="section-head">
+      <h2 id="queue_title">下载队列</h2>
+      <button id="btn_clear" class="btn small" type="button">清除已完成</button>
+    </div>
+    <ul id="queue_list" class="queue-list"></ul>
+    <p id="queue_empty" class="empty">暂无下载任务</p>
+  </section>
+</div>
+
+<div id="dir_modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dir_title">
+    <div class="modal-head">
+      <h3 id="dir_title">选择下载目录</h3>
+      <button id="dir_close" class="icon-btn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="dir_path" class="dir-path"></div>
+    <div id="dir_roots" class="dir-roots"></div>
+    <div id="dir_hint" class="hint inline"></div>
+    <ul id="dir_list" class="dir-list"></ul>
+    <div class="modal-actions">
+      <button id="dir_up" class="btn" type="button">上一级</button>
+      <button id="dir_choose" class="btn primary" type="button">选择此文件夹</button>
+    </div>
+  </div>
+</div>
+
+<div id="menu" class="menu" role="menu" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js?v=0.1.14"></script>
+</body>
+</html>

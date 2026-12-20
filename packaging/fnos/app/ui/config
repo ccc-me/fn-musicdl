@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "music-downloader.main": {
+      "title": "音乐下载器",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/music-downloader",
+      "gatewaySocket": "app.sock",
+      "url": "/app/music-downloader?v=0.1.14",
+      "allUsers": true
+    }
+  }
+}

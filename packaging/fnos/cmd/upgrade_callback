@@ -1,0 +1,4 @@
+#!/bin/bash
+# 升级完成：重新同步依赖（幂等）
+set -u
+exec /bin/bash "$(dirname "$0")/install_callback"

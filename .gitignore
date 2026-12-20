@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+venv/
+dist/
+
+# 独立 git 元数据目录
+/.gitdir/
+
+# fnpack 下载目录
+.tools/
+
+# 随包分发的 uv 可执行文件（体积较大，不入库；缺失时 install.sh 自动回退 pip）
+/packaging/fnos/scripts/uv
+
+# macOS
+.DS_Store

@@ -1,0 +1,4 @@
+fastapi
+uvicorn[standard]
+musicdl==2.14.2
+av>=17.0.0,<18

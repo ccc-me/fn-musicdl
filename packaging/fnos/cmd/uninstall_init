@@ -1,0 +1,7 @@
+#!/bin/bash
+# 卸载前停止服务
+set -u
+if [ -n "${TRIM_APPDEST:-}" ] && [ -f "$TRIM_APPDEST/scripts/stop.sh" ]; then
+  /bin/sh "$TRIM_APPDEST/scripts/stop.sh" || true
+fi
+exit 0

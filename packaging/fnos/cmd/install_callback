@@ -1,0 +1,38 @@
+#!/bin/bash
+# 安装完成：创建 venv 并安装 Python 依赖
+set -u
+
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+if [ -z "${TRIM_APPDEST:-}" ] || [ -z "${TRIM_PKGVAR:-}" ]; then
+  echo "TRIM_APPDEST / TRIM_PKGVAR is empty" >> "$LOG"
+  exit 1
+fi
+
+# 优先使用 fnOS 官方 Python 3.12 运行时（manifest: install_dep_apps=python312）
+export PATH="/var/apps/python312/target/bin:${PATH}"
+if [ -x /var/apps/python312/target/bin/python3 ]; then
+  PYTHON_BIN="/var/apps/python312/target/bin/python3"
+else
+  PYTHON_BIN="$(command -v python3 2>/dev/null || true)"
+fi
+if [ -z "$PYTHON_BIN" ]; then
+  echo "未找到 Python 3。请先在应用中心安装 python312，然后重新安装本应用。" >> "$LOG"
+  exit 1
+fi
+export PYTHON_BIN
+
+mkdir -p "$TRIM_PKGVAR/logs" "$TRIM_PKGVAR/run" "${TRIM_PKGETC:-$TRIM_PKGVAR}"
+INSTALL_LOG="$TRIM_PKGVAR/logs/install.log"
+: > "$INSTALL_LOG"
+
+if ! /bin/sh "$TRIM_APPDEST/scripts/install.sh" >> "$INSTALL_LOG" 2>&1; then
+  {
+    echo "音乐下载器依赖安装失败。"
+    echo "已尝试阿里云/腾讯/清华/官方 PyPI，请确认 NAS 可以访问 Python 包源后重试。"
+    echo "详细日志：$INSTALL_LOG"
+    tail -n 15 "$INSTALL_LOG" 2>/dev/null
+  } >> "$LOG"
+  exit 1
+fi
+
+exit 0
