@@ -45,6 +45,9 @@ jobs:
 
       - name: 版本号注入到 fpk 工程目录（不下载 uv/fnpack）
         run: |
+          # 先记录工作树基线版本，打包后再确认源码未被改写
+          baseline="$(sed -n "s/^VERSION *= *['\"]\([^'\"]*\)['\"].*/\1/p" app/version.py | head -n1)"
+          test -n "$baseline"
           UV_BIN="$(command -v true)" ./pack.sh dist 9.9.9
           grep -q '^version *= *9\.9\.9$' dist/fpk/music-downloader/manifest
           grep -q "^VERSION = '9.9.9'$" dist/fpk/music-downloader/app/app/version.py
@@ -54,7 +57,7 @@ jobs:
           grep -q '?v=9.9.9' dist/fpk/music-downloader/app/ui/config
           # 工作树中的源码不能被改写
           grep -q '^version *= *0\.0\.0$' packaging/fnos/manifest
-          grep -q "^VERSION = '0.1.15'$" app/version.py
+          grep -q "^VERSION = '$baseline'$" app/version.py
           ! grep -q '0\.0\.0' dist/fpk/music-downloader/manifest
 
       - name: 非法版本号必须失败
