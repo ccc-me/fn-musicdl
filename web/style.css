@@ -407,6 +407,20 @@ input::placeholder { color: #9aa3b2; }
 }
 .queue-msg:empty { display: none; }
 
+.queue-path {
+  grid-column: 1 / -1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f2f7f3;
+  color: #2f5d3d;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: text;
+}
+.queue-path[hidden] { display: none; }
+
 .empty {
   margin: 4px 0 0;
   padding: 20px 12px;

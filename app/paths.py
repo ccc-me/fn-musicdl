@@ -38,6 +38,11 @@ def log_dir():
     return os.path.join(data_dir(), 'logs')
 
 
+def state_db_path():
+    """下载队列与历史记录的 SQLite 数据库（位于应用数据目录）。"""
+    return os.path.join(data_dir(), 'state.db')
+
+
 def socket_path():
     """统一网关 socket 文件（应用 target 目录下）。"""
     return os.path.join(_env('TRIM_APPDEST', '/tmp/appdest'), 'app.sock')

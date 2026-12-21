@@ -1,4 +1,9 @@
-"""下载队列与并发管理（线程池，进度写入任务对象供轮询）。"""
+"""下载队列与并发管理（线程池，进度写入任务对象供轮询）。
+
+队列与历史记录持久化到 SQLite；进程重启后：
+- 已完成/失败的历史任务继续展示（含目标文件路径）；
+- 未结束的任务无法续传（musicdl 歌曲对象只在内存中），统一标记为失败并提示重新搜索。
+"""
 import itertools
 import logging
 import os
@@ -6,7 +11,7 @@ import time
 import threading
 import uuid
 
-from . import mem, models, utils
+from . import mem, models, task_store, utils
 
 LOG = logging.getLogger('music-downloader.download')
 
@@ -14,7 +19,7 @@ LOG = logging.getLogger('music-downloader.download')
 class DownloadManager:
     """管理一个用户的下载队列。"""
 
-    def __init__(self, uid, search_mgr, max_concurrent=3):
+    def __init__(self, uid, search_mgr, max_concurrent=3, store=None):
         self.uid = uid
         self.search_mgr = search_mgr
         self.max_concurrent = max_concurrent
@@ -23,6 +28,66 @@ class DownloadManager:
         self._ids = itertools.count(1)
         self._reserved_paths = set()
         self._schedule_notify = threading.Condition(self.lock)
+        self.store = store if store is not None else task_store.TaskStore()
+        self._load_persisted()
+
+    # ---------- 持久化 ----------
+
+    def _load_persisted(self):
+        """启动时恢复历史记录；上次未结束的任务标记为中断失败。"""
+        records = self.store.load_queue()
+        items = []
+        interrupted = []
+        now = time.time()
+        for record in records:
+            item = models.DownloadItem.from_record(record)
+            if item.status in models.ACTIVE_STATUSES:
+                item.status = models.STATUS_FAILED
+                item.message = '应用已重启，下载任务中断，请重新搜索后再下载'
+                item.progress = 0
+                item.updated_at = now
+                item.finished_at = now
+                interrupted.append(item)
+            items.append(item)
+        # 历史记录可能保留了更大的 id，新任务 id 必须超过全表最大值
+        max_id = max(
+            max((i.id or 0 for i in items), default=0),
+            self.store.max_id(),
+        )
+        self._ids = itertools.count(max_id + 1)
+        self.items = items
+        for item in interrupted:
+            self._save_item(item)
+        if items:
+            LOG.info('已从数据库恢复 %d 条队列/历史记录', len(items))
+
+    def _save_item_locked(self, item):
+        """在持有 self.lock 时把任务当前状态写入 SQLite；失败只记日志。"""
+        try:
+            self.store.save(item.to_record())
+        except Exception as exc:      # noqa: BLE001
+            LOG.warning('保存任务记录失败 id=%s：%s', item.id, exc)
+
+    def _save_item(self, item):
+        """把任务当前状态写入 SQLite；失败只记日志，不影响下载结果。"""
+        with self.lock:
+            self._save_item_locked(item)
+
+    def _mark_finished(self, item, status, message, progress=None,
+                       target_path=None):
+        """统一更新任务结束状态并落库。"""
+        with self.lock:
+            item.status = status
+            item.message = message
+            if progress is not None:
+                item.progress = progress
+            if target_path is not None:
+                item.target_path = target_path
+            item.speed = ''
+            now = time.time()
+            item.updated_at = now
+            item.finished_at = now
+            self._save_item_locked(item)
 
     # ---------- 队列 API ----------
 
@@ -59,20 +124,38 @@ class DownloadManager:
         )
         item.download_dir = directory
         with self.lock:
-            item.id = next(self._ids)
+            item.id = self._next_id()
             self.items.append(item)
+            self._save_item_locked(item)
             self._schedule_notify.notify_all()
         self._ensure_worker()
         return {'ok': True, 'item': item.to_dict()}
 
     def clear_finished(self):
+        """把队列中已结束的任务移入下载历史（保留历史，不删除记录）。"""
         with self.lock:
             self.items = [i for i in self.items
                           if i.status in (models.STATUS_PENDING, models.STATUS_DOWNLOADING)]
+            archived = self.store.archive()
+        return archived
+
+    def _next_id(self):
+        """调用方需持有 self.lock。"""
+        return next(self._ids)
 
     def list(self):
         with self.lock:
             return [i.to_dict() for i in self.items]
+
+    def history(self, limit=100):
+        """返回已归档的下载历史（最新在前），字段与队列项一致。"""
+        records = self.store.history(limit=limit)
+        return [models.DownloadItem.from_record(r).to_dict()
+                for r in records]
+
+    def clear_history(self):
+        """清空已归档的下载历史；不影响当前队列。"""
+        return self.store.clear_history()
 
     # ---------- 调度 ----------
 
@@ -104,6 +187,8 @@ class DownloadManager:
                     continue
                 item = pending[0]
                 item.status = models.STATUS_DOWNLOADING
+                item.updated_at = time.time()
+                self._save_item_locked(item)
             threading.Thread(
                 target=self._run_item, args=(item, item.download_dir), daemon=True).start()
 
@@ -286,9 +371,8 @@ class DownloadManager:
         top = self.search_mgr.music_client
         source = item.source
         if top is None or source not in top.music_clients:
-            item.status = models.STATUS_FAILED
-            item.message = f'来源 {source} 不可用'
-            item.speed = ''
+            self._mark_finished(item, models.STATUS_FAILED,
+                                f'来源 {source} 不可用', progress=0)
             item.song = None
             with self.lock:
                 self._schedule_notify.notify_all()
@@ -371,18 +455,15 @@ class DownloadManager:
                 temp_path, target_path, expected_bytes,
                 getattr(song, 'duration_s', 0) or 0)
             if ok:
-                item.status = models.STATUS_SUCCESS
-                item.message = message
-                item.progress = 100
+                self._mark_finished(item, models.STATUS_SUCCESS, message,
+                                    progress=100, target_path=target_path)
             else:
                 failure = message
         if failure is not None:
             LOG.warning('下载失败 %s：%s', filename, failure)
             self._cleanup_temp_paths(temp_path)
-            item.status = models.STATUS_FAILED
-            item.message = failure
+            self._mark_finished(item, models.STATUS_FAILED, failure)
         item.progress = item.progress if item.progress >= 0 else 0
-        item.speed = ''
         # 完成后释放 musicdl SongInfo（含搜索原始响应），队列只保留展示字段
         item.song = None
         with self.lock:

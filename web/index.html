@@ -19,7 +19,7 @@
   }());
 </script>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=0.1.14">
+<link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body>
 <div class="app">
@@ -98,6 +98,15 @@
     <ul id="queue_list" class="queue-list"></ul>
     <p id="queue_empty" class="empty">暂无下载任务</p>
   </section>
+
+  <section class="card history-card" aria-labelledby="history_title">
+    <div class="section-head">
+      <h2 id="history_title">下载历史</h2>
+      <button id="btn_clear_history" class="btn small" type="button">清空历史</button>
+    </div>
+    <ul id="history_list" class="queue-list"></ul>
+    <p id="history_empty" class="empty">暂无下载历史</p>
+  </section>
 </div>
 
 <div id="dir_modal" class="modal" hidden>
@@ -120,6 +129,6 @@
 <div id="menu" class="menu" role="menu" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=0.1.14"></script>
+<script src="app.js?v=dev"></script>
 </body>
 </html>
