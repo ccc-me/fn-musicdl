@@ -1,5 +1,5 @@
 appname=music-downloader
-version                 = 0.1.14
+version                 = 0.0.0
 display_name=音乐下载器
 desc=基于 musicdl 的批量音乐下载器：搜索、过滤、点击/右键下载、下载队列；支持手机端操作与 Unix Socket 自愈。
 platform=all
@@ -10,4 +10,4 @@ desktop_uidir=ui
 desktop_applaunchname=music-downloader.main
 ctl_stop=true
 checkport=false
-changelog=下载改为先写同目录隐藏临时文件，提交前做完整性校验（Content-Length 大小、PyAV 全量解码、解码时长与容器时长一致），全部通过后再 os.replace 原子替换为正式文件，只有替换成功队列才显示完成；失败或中断自动清理临时文件；启动时清理上次异常退出遗留的临时文件。PyAV 写入 requirements.txt 显式依赖，缺失时完整性校验按失败处理（不再退化为仅查大小）。
+changelog=下载队列与历史持久化到 SQLite，重启后保留任务记录与已完成文件的目标路径；完成项在界面显示已保存路径；新增下载历史与清空历史；版本号改为打包时注入；README、测试与 GitHub Actions 补齐。
