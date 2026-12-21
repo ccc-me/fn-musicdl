@@ -15,3 +15,9 @@ os.makedirs(os.environ['HOME'], exist_ok=True)
 
 def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(_TEST_ROOT, ignore_errors=True)
+    try:
+        from tests import helpers
+        for path in helpers.TEMP_DIRS:
+            shutil.rmtree(path, ignore_errors=True)
+    except Exception:      # noqa: BLE001
+        pass

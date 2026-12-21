@@ -91,6 +91,12 @@ class FakeSearch:
         return self.song
 
 
+# 本进程创建的测试临时目录；pytest_sessionfinish 时统一清理
+TEMP_DIRS = []
+
+
 def tempdir(prefix='musicdl-test-'):
-    """在 TMPDIR 下建临时目录，测试结束由调用方清理。"""
-    return tempfile.mkdtemp(prefix=prefix)
+    """在 TMPDIR 下建临时目录，会话结束时由 conftest 统一清理。"""
+    path = tempfile.mkdtemp(prefix=prefix)
+    TEMP_DIRS.append(path)
+    return path
