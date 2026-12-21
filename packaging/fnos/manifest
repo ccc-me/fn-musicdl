@@ -10,4 +10,4 @@ desktop_uidir=ui
 desktop_applaunchname=music-downloader.main
 ctl_stop=true
 checkport=false
-changelog=下载队列与历史持久化到 SQLite，重启后保留任务记录与已完成文件的目标路径；完成项在界面显示已保存路径；新增下载历史与清空历史；版本号改为打包时注入；README、测试与 GitHub Actions 补齐。
+changelog=下载队列与历史持久化到 SQLite，任务结束自动归档到下载历史（不再与队列重复），并显示已保存的目标路径；修复酷我 FLAC 尾部无效数据导致下载失败（按 CRC-16 精确定位并裁掉尾部垃圾，真截断仍判失败）；版本号改为打包时注入；README、测试与 GitHub Actions 补齐。

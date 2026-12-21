@@ -124,16 +124,9 @@ def queue_list():
     return {'items': rt.download_mgr.list()}
 
 
-@router.post('/queue/clear')
-def queue_clear():
-    rt = _get_runtime()
-    archived = rt.download_mgr.clear_finished()
-    return {'ok': True, 'archived': archived}
-
-
 @router.get('/history')
 def history_list(limit: int = 100):
-    """下载历史：已从队列移出（清除完成项）的完成/失败记录，重启后仍保留。"""
+    """下载历史：任务结束（完成/失败）后自动归档的记录，重启后仍保留。"""
     rt = _get_runtime()
     limit = max(1, min(int(limit or 100), 500))
     return {'items': rt.download_mgr.history(limit=limit)}

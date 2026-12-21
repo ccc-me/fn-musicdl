@@ -34,9 +34,10 @@ def runtime(tmp_path):
 
 
 def wait_queue(client, timeout=20.0):
+    """等待任务出现在下载历史中（结束后自动从队列移入历史）。"""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        items = client.get('/api/queue').json()['items']
+        items = client.get('/api/history').json()['items']
         if items and items[0]['status'] in models.FINISHED_STATUSES:
             return items[0]
         time.sleep(0.05)
@@ -50,7 +51,7 @@ def test_health_reports_version():
     assert body['version']
 
 
-def test_queue_item_exposes_target_path_and_archives_to_history(runtime):
+def test_queue_item_exposes_target_path_and_auto_archives_to_history(runtime):
     rt, mgr, directory, song = runtime
     with TestClient(main.app) as client:
         res = client.post('/api/queue', json={'ref': 's:0'})
@@ -62,9 +63,7 @@ def test_queue_item_exposes_target_path_and_archives_to_history(runtime):
         assert row['target_path'] == expected
         assert os.path.isfile(expected)
 
-        # 清除已完成 → 队列为空，历史保留并带目标路径
-        res = client.post('/api/queue/clear')
-        assert res.json() == {'ok': True, 'archived': 1}
+        # 任务结束后队列里不再保留已完成项，历史中只有一条（不重复）
         assert client.get('/api/queue').json()['items'] == []
         history = client.get('/api/history').json()['items']
         assert len(history) == 1
@@ -82,16 +81,19 @@ def test_history_can_be_cleared_without_touching_queue(runtime):
     with TestClient(main.app) as client:
         client.post('/api/queue', json={'ref': 's:0'})
         row = wait_queue(client)
-        client.post('/api/queue/clear')
-        client.post('/api/history/clear')
+        # 清除历史只删已归档记录，不影响队列与后续任务
+        assert client.post('/api/history/clear').json()['deleted'] == 1
         assert client.get('/api/history').json()['items'] == []
+        assert client.get('/api/queue').json()['items'] == []
         # 历史清空后，新任务仍可正常加入并完成
         client.post('/api/queue', json={'ref': 's:0'})
         row2 = wait_queue(client)
         assert row2['id'] != row['id']
         assert row2['status'] == models.STATUS_SUCCESS
         assert row2['target_path']
-        assert client.post('/api/history/clear').json()['deleted'] == 0
+        # 新完成的任务自动进入历史，清空后为 0
+        assert client.post('/api/history/clear').json()['deleted'] == 1
+        assert client.get('/api/history').json()['items'] == []
 
 
 def test_queue_add_rejects_invalid_ref(runtime):

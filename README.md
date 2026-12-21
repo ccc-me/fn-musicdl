@@ -25,9 +25,9 @@
 - 搜索结果**逐首增量显示**，musicdl 每解析出一首就立即上报，不用等整页、整个音源或全部音源返回；提示里会显示已完成音源数。
 - 搜索工作目录改到应用缓存目录，避免下载目录未设置/不可写时 musicdl 静默返回空结果；搜索失败会显示具体音源错误。
 - 下载文件按「歌手 - 歌名.扩展名」命名，重名时自动追加 `(1)`；不再使用歌曲 ID 作为文件名。
-- 下载队列与历史持久化到 SQLite（`${TRIM_PKGVAR}/state.db`），重启后保留队列与已完成/失败记录；任务完成后在队列中显示「已保存到：目标路径」，方便直接定位文件；「清除已完成」会把完成项移入「下载历史」，历史可单独清空。
+- 下载队列与历史持久化到 SQLite（`${TRIM_PKGVAR}/state.db`）。**下载队列只显示正在等待/下载的任务，任务结束（完成或失败）后自动归档到「下载历史」**，两处不再重复；重启后历史继续保留，未结束的任务标记为中断失败后也进入历史。完成项显示「已保存到：目标路径」，方便直接定位文件；历史可单独清空，不影响队列。
 - 应用重启时，上次未完成的下载会标记为失败并提示重新搜索（musicdl 歌曲对象只在内存中，无法断点续传）。
-- 下载先写同目录隐藏临时文件（`.musicdl-*`），提交前做完整性校验（Content-Length 大小、PyAV 全量解码、解码时长与容器时长比较），全部通过后用 `os.replace` 原子替换为正式文件；**只有 `os.replace` 成功队列才显示「完成」**，失败或中断自动清理临时文件，不留下半截正式音频。完整性校验所需的 PyAV 已写入 `requirements.txt` 显式依赖，缺失时校验按失败处理，不退化为只查大小。
+- 下载先写同目录隐藏临时文件（`.musicdl-*`），提交前做完整性校验（Content-Length 大小、PyAV 全量解码、解码时长与容器时长比较）；对音源在最后一个完整 FLAC 帧后附带少量垃圾字节（酷我 FLAC 常见，按 CRC-16 精确定位帧尾，最多裁 512 字节，裁后必须全量解码且样本数与声明时长完全一致）的情况会自动裁掉后保存，并在任务信息里注明，不会把坏尾原样落位；校验通过后用 `os.replace` 原子替换为正式文件；**只有 `os.replace` 成功队列才显示「完成」**，失败或中断自动清理临时文件，不留下半截正式音频。完整性校验所需的 PyAV 已写入 `requirements.txt` 显式依赖，缺失时校验按失败处理，不退化为只查大小。
 - musicdl 的 `search_results.pkl` / `download_results.pkl` 调试文件统一写入 `${TRIM_PKGTMP}/musicdl-pkl/`，不再写入下载目录；旧版本残留在下载目录的这两个文件会在服务启动、保存目录或加入下载任务时清理。
 - socket 自愈：监督者每 2s 探活，uvicorn 进程退出、socket 文件被清理或失去响应时自动重建，长时间闲置不再需要手动重启。
 - 低内存：只保留最近 5 次搜索；搜索结果剥离 `raw_data` 等大字段；下载完成后释放歌曲对象；所有用户共享单套运行时。设置页可查看服务 RSS 和缓存歌曲数。
@@ -62,12 +62,12 @@ LICENSE                 PolyForm Noncommercial 1.0.0
 需要 `bash`、`curl`、`tar` 和 `sha256sum`（或 `shasum`）。`pack.sh` 会在缺失时自动下载对应平台的 `fnpack 1.2.3` 和 `uv 0.13.13`；其中 **uv 压缩包必须通过 sha256 校验**（Linux x86_64/arm64、macOS x86_64/arm64 均内置了对应哈希），校验失败会终止打包。**版本号作为构建参数传入，由构建过程注入到产物中，不需要手工改多处源码**：
 
 ```bash
-./pack.sh 0.1.15          # 推荐：产物 dist/music-downloader-0.1.15.fpk
-VERSION=0.1.15 ./pack.sh  # 等价写法
+./pack.sh 0.1.16          # 推荐：产物 dist/music-downloader-0.1.16.fpk
+VERSION=0.1.16 ./pack.sh  # 等价写法
 ./pack.sh                 # 不传参数时取 app/version.py 中的 VERSION
 
-FNPACK=/path/to/fnpack ./pack.sh 0.1.15
-./pack.sh dist 0.1.15     # 只组装 fpk 工程目录（仍会注入版本号）
+FNPACK=/path/to/fnpack ./pack.sh 0.1.16
+./pack.sh dist 0.1.16     # 只组装 fpk 工程目录（仍会注入版本号）
 ./pack.sh clean           # 清理 dist/ 与 .tools/
 ```
 
@@ -82,7 +82,7 @@ FNPACK=/path/to/fnpack ./pack.sh 0.1.15
 
 ## 安装
 
-1. 打开飞牛 fnOS「应用中心 → 手动安装」，选择构建得到的 `dist/music-downloader-<版本号>.fpk`（例如 `0.1.15`）。
+1. 打开飞牛 fnOS「应用中心 → 手动安装」，选择构建得到的 `dist/music-downloader-<版本号>.fpk`（例如 `0.1.16`）。
 2. 首次安装会使用 NAS 的 `python3`（若存在 `/var/apps/python312` 则优先使用）创建 `TRIM_PKGVAR/venv`，并安装 `requirements.txt` 中的依赖（优先使用随包分发的 uv，缺失时回退 pip）。
    安装脚本会依次尝试阿里云、腾讯、清华和官方 PyPI，并设置 120 秒超时/重试，避免官方源大索引被截断；安装日志在 `${TRIM_PKGVAR}/logs/install.log`。
 3. 安装完成后从应用卡片打开；入口路径是 `/app/music-downloader`。
@@ -155,7 +155,7 @@ venv/bin/pip install -r requirements-dev.txt
 venv/bin/python -m pytest -q
 ```
 
-测试不访问网络、不触碰真实音乐库与 fnOS 应用数据目录（通过 `tests/conftest.py` 指向临时目录）。覆盖下载完整性（截半/截尾/坏字节/标签变大/`os.replace` 失败/重名）、目标路径返回、SQLite 持久化与重启恢复、历史归档与清空。详见 [tests/README.md](tests/README.md)。
+测试不访问网络、不触碰真实音乐库与 fnOS 应用数据目录（通过 `tests/conftest.py` 指向临时目录）。覆盖下载完整性（截半/截尾/坏字节/标签变大/尾部垃圾自动裁剪/真截断不可误修/`os.replace` 失败/重名）、目标路径返回、SQLite 持久化与重启恢复、自动归档与历史清空。详见 [tests/README.md](tests/README.md)。
 
 GitHub Actions（`.github/workflows/ci.yml`）会在 Python 3.11 / 3.12 上运行测试，并额外校验 `pack.sh` 的版本注入与非法版本号拒绝。
 
@@ -163,7 +163,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会在 Python 3.11 / 3.12 上运�
 
 - 升级：在应用中心上传新版本 `.fpk` 覆盖安装即可；`state.db`（队列与历史）和下载目录中的文件会保留，安装脚本会复用已有 venv 并只补差量依赖。
 - 卸载：应用自身数据位于 `TRIM_PKGETC / TRIM_PKGVAR / TRIM_PKGTMP`，随卸载回收；**不会删除你下载目录里的音乐文件**。
-- 重启/升级时，上次尚未完成的下载会标记为「失败」（提示重新搜索），已完成/失败记录与其目标路径保留在队列或下载历史中。
+- 重启/升级时，上次尚未完成的下载会标记为「失败」（提示重新搜索）并归档到下载历史；已完成/失败记录与其目标路径保留在下载历史中。
 
 ## 环境要求
 
@@ -174,7 +174,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会在 Python 3.11 / 3.12 上运�
 
 ## 界面截图
 
-> 截图待补充（搜索页、下载队列完成项与目标路径、下载历史）。欢迎通过 Issue 或 PR 补充到 `docs/` 并在本节引用。
+> 截图待补充（搜索页、下载队列、下载历史中的完成项与目标路径）。欢迎通过 Issue 或 PR 补充到 `docs/` 并在本节引用。
 
 ## 许可证
 

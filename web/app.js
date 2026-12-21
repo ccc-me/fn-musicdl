@@ -832,17 +832,6 @@ async function pollQueue() {
   }
 }
 
-$('#btn_clear').addEventListener('click', async () => {
-  try {
-    await api('POST', 'api/queue/clear');
-    await pollQueue();
-    await pollHistory();
-    toast('已移入下载历史');
-  } catch (err) {
-    toast('清除失败：' + err.message, 'error');
-  }
-});
-
 $('#btn_clear_history').addEventListener('click', async () => {
   if (!window.confirm('确定清空全部下载历史吗？此操作不可恢复。')) return;
   try {
