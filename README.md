@@ -55,6 +55,7 @@ pack.sh                 .fpk 打包脚本（版本号注入、自动获取 fnpac
 requirements.txt        运行依赖（含完整性校验用的 PyAV）
 requirements-dev.txt    测试/开发依赖
 LICENSE                 PolyForm Noncommercial 1.0.0
+CHANGELOG.md            版本变更与修复说明
 ```
 
 ## 构建 `.fpk`
@@ -164,6 +165,14 @@ GitHub Actions（`.github/workflows/ci.yml`）会在 Python 3.11 / 3.12 上运�
 - 升级：在应用中心上传新版本 `.fpk` 覆盖安装即可；`state.db`（队列与历史）和下载目录中的文件会保留，安装脚本会复用已有 venv 并只补差量依赖。
 - 卸载：应用自身数据位于 `TRIM_PKGETC / TRIM_PKGVAR / TRIM_PKGTMP`，随卸载回收；**不会删除你下载目录里的音乐文件**。
 - 重启/升级时，上次尚未完成的下载会标记为「失败」（提示重新搜索）并归档到下载历史；已完成/失败记录与其目标路径保留在下载历史中。
+
+## 更新日志
+
+完整版本变更与修复说明见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **0.1.16** 的主要修复：
+
+- 修复酷我 FLAC 末尾附带无效字节（尾部固定含 `0e55fff0`，常见 15/30 字节）导致整首下载失败：按 FLAC 帧尾 CRC-16 精确定位并自动裁尾，裁后全量解码且样本数与声明时长一致才落位，真截断仍判失败；
+- 修复下载队列与下载历史重复：任务结束后自动归档到下载历史，队列只保留等待/下载中的任务；移除「清除已完成」按钮和 `/api/queue/clear`；
+- 补齐 SQLite 持久化、目标路径展示、版本参数化构建、LICENSE、测试与 GitHub Actions。
 
 ## 环境要求
 
