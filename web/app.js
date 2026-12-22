@@ -1,6 +1,8 @@
 'use strict';
 
-const CLIENT_VERSION = '0.1.14';
+// 开发态为 'dev'，首次访问 /api/health 后采用服务端版本号；
+// 打包时 pack.sh 会把这里注入为本次构建的版本号。
+let CLIENT_VERSION = 'dev';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -23,11 +25,13 @@ const state = {
   sources: new Map(),
   enabledSources: [],
   queueEls: new Map(),
+  historyEls: new Map(),
   connectionOk: true,
   toastTimer: null,
   toastSeq: 0,
   recentRefs: new Map(),
   queueBusy: false,
+  historyBusy: false,
   configLoading: false,
   dir: { path: '', parent: '', roots: [], entries: [], busy: false, error: '' },
 };
@@ -65,6 +69,7 @@ async function api(method, path, body) {
 async function checkVersion() {
   try {
     const h = await api('GET', 'api/health');
+    if (h.version && CLIENT_VERSION === 'dev') CLIENT_VERSION = h.version;
     if (h.version && h.version !== CLIENT_VERSION) {
       const banner = $('#version_banner');
       banner.hidden = false;
@@ -696,8 +701,11 @@ function buildQueueItem() {
   const message = document.createElement('div');
   message.className = 'queue-msg';
 
-  li.append(main, side, progress, message);
-  li._parts = { title, meta, badge, speed, progress, bar, message };
+  const path = document.createElement('div');
+  path.className = 'queue-path';
+
+  li.append(main, side, progress, message, path);
+  li._parts = { title, meta, badge, speed, progress, bar, message, path };
   return li;
 }
 
@@ -732,6 +740,17 @@ function updateQueueItem(li, it) {
   }
 
   p.message.textContent = it.message || '';
+
+  const target = it.target_path || '';
+  const showPath = status === '完成' && target;
+  p.path.hidden = !showPath;
+  if (showPath) {
+    p.path.textContent = '已保存到：' + target;
+    p.path.title = target;
+  } else {
+    p.path.textContent = '';
+    p.path.removeAttribute('title');
+  }
 }
 
 function renderQueue(items) {
@@ -760,6 +779,45 @@ function renderQueue(items) {
   $('#queue_empty').hidden = items.length > 0;
 }
 
+function renderHistory(items) {
+  const list = $('#history_list');
+  const seen = new Set();
+
+  items.forEach((it) => {
+    const id = String(it.id);
+    seen.add(id);
+    let li = state.historyEls.get(id);
+    if (!li) {
+      li = buildQueueItem();
+      state.historyEls.set(id, li);
+      list.appendChild(li);
+    }
+    updateQueueItem(li, it);
+  });
+
+  state.historyEls.forEach((li, id) => {
+    if (!seen.has(id)) {
+      li.remove();
+      state.historyEls.delete(id);
+    }
+  });
+
+  $('#history_empty').hidden = items.length > 0;
+}
+
+async function pollHistory() {
+  if (document.hidden || state.historyBusy) return;
+  state.historyBusy = true;
+  try {
+    const r = await api('GET', 'api/history?limit=100');
+    renderHistory(r.items || []);
+  } catch (_) {
+    // api() 已经负责展示断线提示
+  } finally {
+    state.historyBusy = false;
+  }
+}
+
 async function pollQueue() {
   if (document.hidden || state.queueBusy) return;
   state.queueBusy = true;
@@ -774,13 +832,14 @@ async function pollQueue() {
   }
 }
 
-$('#btn_clear').addEventListener('click', async () => {
+$('#btn_clear_history').addEventListener('click', async () => {
+  if (!window.confirm('确定清空全部下载历史吗？此操作不可恢复。')) return;
   try {
-    await api('POST', 'api/queue/clear');
-    await pollQueue();
-    toast('已清除完成项');
+    await api('POST', 'api/history/clear');
+    await pollHistory();
+    toast('已清空下载历史');
   } catch (err) {
-    toast('清除失败：' + err.message, 'error');
+    toast('清空失败：' + err.message, 'error');
   }
 });
 
@@ -789,11 +848,16 @@ $('#btn_clear').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) pollQueue();
+  if (!document.hidden) {
+    pollQueue();
+    pollHistory();
+  }
 });
 
 loadConfig();
 checkVersion();
 pollQueue();
+pollHistory();
 setInterval(pollQueue, 1000);
+setInterval(pollHistory, 5000);
 setInterval(checkVersion, 30000);

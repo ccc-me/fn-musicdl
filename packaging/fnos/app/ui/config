@@ -7,7 +7,7 @@
       "protocol": "",
       "gatewayPrefix": "/app/music-downloader",
       "gatewaySocket": "app.sock",
-      "url": "/app/music-downloader?v=0.1.14",
+      "url": "/app/music-downloader?v=dev",
       "allUsers": true
     }
   }

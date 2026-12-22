@@ -1,0 +1,6 @@
+# 测试与开发依赖（测试用假 musicdl，不需要安装 musicdl 本体）
+fastapi
+httpx
+av>=17.0.0,<18
+mutagen
+pytest

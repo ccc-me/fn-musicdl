@@ -124,11 +124,19 @@ def queue_list():
     return {'items': rt.download_mgr.list()}
 
 
-@router.post('/queue/clear')
-def queue_clear():
+@router.get('/history')
+def history_list(limit: int = 100):
+    """下载历史：任务结束（完成/失败）后自动归档的记录，重启后仍保留。"""
     rt = _get_runtime()
-    rt.download_mgr.clear_finished()
-    return {'ok': True}
+    limit = max(1, min(int(limit or 100), 500))
+    return {'items': rt.download_mgr.history(limit=limit)}
+
+
+@router.post('/history/clear')
+def history_clear():
+    rt = _get_runtime()
+    deleted = rt.download_mgr.clear_history()
+    return {'ok': True, 'deleted': deleted}
 
 
 def _volume_roots():

@@ -1,5 +1,5 @@
 appname=music-downloader
-version                 = 0.1.14
+version                 = 0.0.0
 display_name=音乐下载器
 desc=基于 musicdl 的批量音乐下载器：搜索、过滤、点击/右键下载、下载队列；支持手机端操作与 Unix Socket 自愈。
 platform=all
@@ -10,4 +10,4 @@ desktop_uidir=ui
 desktop_applaunchname=music-downloader.main
 ctl_stop=true
 checkport=false
-changelog=下载改为先写同目录隐藏临时文件，提交前做完整性校验（Content-Length 大小、PyAV 全量解码、解码时长与容器时长一致），全部通过后再 os.replace 原子替换为正式文件，只有替换成功队列才显示完成；失败或中断自动清理临时文件；启动时清理上次异常退出遗留的临时文件。PyAV 写入 requirements.txt 显式依赖，缺失时完整性校验按失败处理（不再退化为仅查大小）。
+changelog=修复酷我 FLAC 尾部残留无效数据（上游尾包，末尾固定含 0e55fff0，常见 15/30 字节）导致下载失败：按帧尾 CRC-16 精确定位最后一个完整帧并自动裁尾，裁后全量解码且样本数与声明时长一致才落位，真截断仍判失败；下载队列只显示等待/下载中任务，结束或失败后自动归档到下载历史（不再与队列重复），移除「清除已完成」，保留「清空历史」；队列与历史 SQLite 持久化、完成项显示已保存路径；版本号由打包参数注入，自动获取并校验 uv；补充 LICENSE、测试与 GitHub Actions。
